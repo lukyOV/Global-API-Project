@@ -5,28 +5,41 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-CACHE_DIR = "cache"
-
-
-def cache_path(country, year):
-    """Return the path of the cache file for a country and year."""
-    return os.path.join(CACHE_DIR, f"holidays_{country}_{year}.json")
+CACHE_FOLDER = "cache"
 
 
 def save_holidays(data, country, year):
-    """Save the raw API answer to the cache folder."""
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    with open(cache_path(country, year), "w", encoding="utf-8") as file:
+    """Save the answer of the API in the cache folder."""
+    os.makedirs(CACHE_FOLDER, exist_ok=True)
+    filename = f"{CACHE_FOLDER}/holidays_{country}_{year}.json"
+    with open(filename, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=2)
 
 
 def load_holidays(country, year):
-    """Return the cached API answer for a country and year, or None."""
+    """Return the saved answer from the cache folder, or None."""
+    filename = f"{CACHE_FOLDER}/holidays_{country}_{year}.json"
     try:
-        with open(cache_path(country, year), encoding="utf-8") as file:
+        with open(filename, encoding="utf-8") as file:
             return json.load(file)
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
         return None
+    except json.JSONDecodeError:
+        return None
+
+
+def parse_holidays(data):
+    """Return a dictionary date -> name with only the national holidays."""
+    holidays = {}
+    if data is None:
+        return holidays
+    for entry in data:
+        try:
+            if entry["global"] == True:
+                holidays[entry["date"]] = entry["name"]
+        except (KeyError, TypeError):
+            pass  # entry has a missing field, so we skip it
+    return holidays
 
 
 # fetch_holidays is based on the starter code in Appendix A of the project
@@ -34,8 +47,9 @@ def load_holidays(country, year):
 def fetch_holidays(country, year):
     """Return (data, source) for one country and year, or (None, None).
 
-    source is "api" or a text that says when the cache file was saved.
+    source is "api" or a text with the date the cache file was saved.
     """
+    # Step 1: ask the API
     url = f"https://date.nager.at/api/v3/PublicHolidays/{year}/{country}"
     data = None
     try:
@@ -50,41 +64,33 @@ def fetch_holidays(country, year):
     except json.JSONDecodeError:
         print("The service sent data that is not valid JSON.")
 
-    # An answer without any national holiday counts as a failure.
-    if data is not None and len(parse_holidays(data)) > 0:
+    # Step 2: if the answer has national holidays, save it and use it
+    if len(parse_holidays(data)) > 0:
         save_holidays(data, country, year)
         return data, "api"
 
+    # Step 3: the API did not work, so try the saved file
     print(f"Trying the saved file for {country} {year}...")
     data = load_holidays(country, year)
-    if data is not None and len(parse_holidays(data)) > 0:
-        saved = datetime.fromtimestamp(os.path.getmtime(cache_path(country, year)))
-        return data, "cache, saved on " + saved.strftime("%Y-%m-%d")
+    if len(parse_holidays(data)) > 0:
+        filename = f"{CACHE_FOLDER}/holidays_{country}_{year}.json"
+        saved_time = datetime.fromtimestamp(os.path.getmtime(filename))
+        saved_date = saved_time.strftime("%Y-%m-%d")
+        return data, f"cache, saved on {saved_date}"
+
+    # Step 4: no API and no saved file
     return None, None
-
-
-def parse_holidays(data):
-    """Return a dict date -> name with only the national holidays."""
-    holidays = {}
-    if not isinstance(data, list):
-        return holidays
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
-        national = entry.get("global", entry.get("nationalHoliday"))
-        if national is True and "date" in entry and "name" in entry:
-            holidays[entry["date"]] = entry["name"]
-    return holidays
 
 
 def get_holidays(years):
     """Return (holidays, source) for DE and US in all given years.
 
-    Returns None if any country and year has no valid data.
+    holidays is a dictionary date -> name. Returns None if one country
+    and year has no valid data.
     """
     holidays = {}
     source = "api"
-    for country in ("DE", "US"):
+    for country in ["DE", "US"]:
         for year in years:
             data, data_source = fetch_holidays(country, year)
             if data is None:
@@ -92,11 +98,11 @@ def get_holidays(years):
             if data_source != "api":
                 source = data_source
             for date, name in parse_holidays(data).items():
-                label = f"{name} ({country})"
+                text = f"{name} ({country})"
                 if date in holidays:
-                    holidays[date] = holidays[date] + " / " + label
+                    holidays[date] = holidays[date] + " / " + text
                 else:
-                    holidays[date] = label
+                    holidays[date] = text
     return holidays, source
 
 
