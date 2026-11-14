@@ -20,7 +20,24 @@ def fetch_holidays(country, year):
 
 
 if __name__ == "__main__":
-    holidays = fetch_holidays("US", 2026)
+    holidays = fetch_holidays("DE", 2026)
     if holidays is not None:
-        for holiday in holidays:
-            print(holiday["date"], holiday["name"])
+        save_holidays(holidays, "DE", 2026)
+        print("Saved.")
+
+
+def save_holidays(holidays, country, year):
+    """Save the holiday list to a JSON file"""
+    filename = f"holidays_{country}_{year}.json"
+    with open(filename, "w", encoding="utf-8") as file:
+        json.dump(holidays, file, indent=2)
+
+
+def load_holidays(country, year):
+    """Return the saved holiday list for a country and year, or None."""
+    filename = f"holidays_{country}_{year}.json"
+    try:
+        with open(filename, encoding="utf-8") as file:
+            return json.load(file)
+    except FileNotFoundError:
+        return None
