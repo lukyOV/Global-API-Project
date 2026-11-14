@@ -39,6 +39,24 @@ def load_holidays(country, year):
 
 
 
+def get_holidays(country, year):
+    """Return holidays for a country and year, from the API or a saved file."""
+    holidays = fetch_holidays(country, year)
+    if holidays is not None:
+        save_holidays(holidays, country, year)
+        return holidays
+
+    print("API not available. Trying the saved file...")
+    holidays = load_holidays(country, year)
+    if holidays is not None:
+        print("Warning: using saved data. It may be outdated.")
+        return holidays
+
+    print(f"No saved holidays for {country} {year}. Cannot plan without them.")
+    return None
+
+
+
 def parse_holidays(json_data):
     """Return a list of holiday dates from the API response."""
     dates = []
@@ -54,7 +72,5 @@ def parse_holidays(json_data):
 
 
 if __name__ == "__main__":
-    holidays = fetch_holidays("DE", 2026)
-    if holidays is not None:
-        save_holidays(holidays, "DE", 2026)
-        print("Saved.")
+    daten = get_holidays("DE", 2026)
+    print(parse_holidays(daten))
