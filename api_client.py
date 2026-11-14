@@ -19,18 +19,13 @@ def fetch_holidays(country, year):
     return None
 
 
-if __name__ == "__main__":
-    holidays = fetch_holidays("DE", 2026)
-    if holidays is not None:
-        save_holidays(holidays, "DE", 2026)
-        print("Saved.")
-
 
 def save_holidays(holidays, country, year):
     """Save the holiday list to a JSON file"""
     filename = f"holidays_{country}_{year}.json"
     with open(filename, "w", encoding="utf-8") as file:
         json.dump(holidays, file, indent=2)
+
 
 
 def load_holidays(country, year):
@@ -41,3 +36,25 @@ def load_holidays(country, year):
             return json.load(file)
     except FileNotFoundError:
         return None
+
+
+
+def parse_holidays(json_data):
+    """Return a list of holiday dates from the API response."""
+    dates = []
+    if json_data is None:
+        return dates
+    for holiday in json_data:
+        try:
+            dates.append(holiday["date"])
+        except (KeyError, TypeError):
+            pass
+    return dates
+
+
+
+if __name__ == "__main__":
+    holidays = fetch_holidays("DE", 2026)
+    if holidays is not None:
+        save_holidays(holidays, "DE", 2026)
+        print("Saved.")
