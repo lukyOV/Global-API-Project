@@ -3,7 +3,7 @@ import json
 import urllib.error
 import urllib.request
 
-
+# Adapted from the starter code of the Global API Project
 def fetch_holidays(country, year):
     """Return the list of holidays for a country and year, or None on error."""
     url = f"https://date.nager.at/api/v3/PublicHolidays/{year}/{country}"
@@ -16,6 +16,8 @@ def fetch_holidays(country, year):
         print("No connection to the service. Check your internet access.")
     except json.JSONDecodeError:
         print("The service sent data that is not valid JSON.")
+    except TimeoutError:
+        print("The service did not respond in time.")
     return None
 
 
