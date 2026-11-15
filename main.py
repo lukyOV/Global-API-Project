@@ -20,21 +20,100 @@ MAX_DAYS = 366
 
 
 def get_user_input():
-    """Ask the user for the meeting setup and return the raw answers.
-
-    The answers are still plain text. They are checked in validate_input.
-    """
+    """Ask for each answer and immediately repeat fields with invalid input."""
     print("Fair Meeting Planner")
     print("Use made-up names or roles (for example DE_Member_1), no real names.")
 
     answers = {}
-    answers["start"] = input("Start date (YYYY-MM-DD): ")
-    answers["end"] = input("End date (YYYY-MM-DD): ")
-    answers["weekday"] = input("Weekday of the meeting (for example Thursday): ")
-    answers["time"] = input("Meeting time in Berlin time (HH:MM): ")
-    answers["team"] = input("Team members as name:country, separated by commas\n"
-                            "(for example DE_Member_1:DE, US_Member_1:US): ")
+    answers["start"] = _ask_until_valid(
+        "Start date (YYYY-MM-DD): ", _parse_start_date)
+    start, _ = _parse_start_date(answers["start"])
+    answers["end"] = _ask_until_valid(
+        "End date (YYYY-MM-DD): ", lambda value: _parse_end_date(value, start))
+    answers["weekday"] = _ask_until_valid(
+        "Weekday of the meeting (for example Thursday): ", _parse_weekday)
+    answers["time"] = _ask_until_valid(
+        "Meeting time in Berlin time (HH:MM): ", _parse_meeting_time)
+    answers["team"] = _ask_until_valid(
+        "Team members as name:country, separated by commas\n"
+        "(for example DE_Member_1:DE, US_Member_1:US): ", _parse_team)
     return answers
+
+
+def _ask_until_valid(prompt, validator):
+    """Keep asking for one answer until its validator accepts it."""
+    while True:
+        answer = input(prompt)
+        _, error = validator(answer)
+        if error is None:
+            return answer
+        print("Error: " + error)
+        print("Please try again.\n")
+
+
+def _parse_start_date(value):
+    try:
+        return datetime.strptime(value.strip(), "%Y-%m-%d").date(), None
+    except ValueError:
+        return None, "The start date must look like 2026-11-02."
+
+
+def _parse_end_date(value, start):
+    try:
+        end = datetime.strptime(value.strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return None, "The end date must look like 2026-11-30."
+
+    if start > end:
+        return None, "The start date must be before or on the end date."
+    if (end - start).days > MAX_DAYS:
+        return None, "The period can be at most " + str(MAX_DAYS) + " days long."
+    return end, None
+
+
+def _parse_weekday(value):
+    weekday_text = value.strip().lower()
+    if weekday_text not in WEEKDAYS:
+        return None, "The weekday must be one of: " + ", ".join(WEEKDAYS) + "."
+    return WEEKDAYS.index(weekday_text), None
+
+
+def _parse_meeting_time(value):
+    try:
+        meeting_time = datetime.strptime(value.strip(), "%H:%M")
+    except ValueError:
+        return None, "The time must look like 15:00."
+    return meeting_time.strftime("%H:%M"), None
+
+
+def _parse_team(value):
+    # The answer looks like "DE_Member_1:DE, US_Member_1:US".
+    team = []
+    for part in value.split(","):
+        part = part.strip()
+        if part == "":
+            continue  # ignore empty parts, for example after a last comma
+
+        if ":" not in part:
+            return None, '"' + part + '" must look like name:country.'
+
+        name, country = part.split(":", 1)
+        name = name.strip()
+        country = country.strip().upper()
+
+        if name == "":
+            return None, "Every team member needs a name."
+        if country not in TIMEZONES:
+            codes = ", ".join(TIMEZONES)
+            return None, "Country code " + country + " is not supported. Use: " + codes + "."
+
+        team.append({"name": name,
+                     "country": country,
+                     "timezone": TIMEZONES[country]})
+
+    if len(team) == 0:
+        return None, "Please enter at least one team member."
+    return team, None
 
 
 def validate_input(input_dict):
@@ -44,75 +123,33 @@ def validate_input(input_dict):
     - Everything is fine: clean_input is a dictionary, error_message is None.
     - Something is wrong: clean_input is None, error_message tells what.
     """
-    # --- 1. Start date ---
-    # strptime turns a text into a date. It raises a ValueError if the text
-    # does not match the format "%Y-%m-%d" (year-month-day).
-    try:
-        start = datetime.strptime(input_dict["start"].strip(), "%Y-%m-%d").date()
-    except ValueError:
-        return None, "The start date must look like 2026-11-02."
+    start, error = _parse_start_date(input_dict["start"])
+    if error is not None:
+        return None, error
 
-    # --- 2. End date ---
-    try:
-        end = datetime.strptime(input_dict["end"].strip(), "%Y-%m-%d").date()
-    except ValueError:
-        return None, "The end date must look like 2026-11-30."
+    end, error = _parse_end_date(input_dict["end"], start)
+    if error is not None:
+        return None, error
 
-    # --- 3. Is the period correct? ---
-    if start > end:
-        return None, "The start date must be before or on the end date."
-    if (end - start).days > MAX_DAYS:
-        return None, "The period can be at most " + str(MAX_DAYS) + " days long."
+    weekday, error = _parse_weekday(input_dict["weekday"])
+    if error is not None:
+        return None, error
 
-    # --- 4. Weekday ---
-    # lower() turns "Thursday" into "thursday", so capital letters do not matter.
-    weekday_text = input_dict["weekday"].strip().lower()
-    if weekday_text not in WEEKDAYS:
-        return None, "The weekday must be one of: " + ", ".join(WEEKDAYS) + "."
+    meeting_time, error = _parse_meeting_time(input_dict["time"])
+    if error is not None:
+        return None, error
 
-    # --- 5. Meeting time ---
-    try:
-        meeting_time = datetime.strptime(input_dict["time"].strip(), "%H:%M")
-    except ValueError:
-        return None, "The time must look like 15:00."
-
-    # --- 6. Team members ---
-    # The answer looks like "DE_Member_1:DE, US_Member_1:US".
-    # split(",") cuts it into the parts "DE_Member_1:DE" and " US_Member_1:US".
-    team = []
-    for part in input_dict["team"].split(","):
-        part = part.strip()
-        if part == "":
-            continue  # ignore empty parts, for example after a last comma
-
-        if ":" not in part:
-            return None, '"' + part + '" must look like name:country.'
-
-        # Cut the part at the first colon into name and country code.
-        name, country = part.split(":", 1)
-        name = name.strip()
-        country = country.strip().upper()  # "de" becomes "DE"
-
-        if name == "":
-            return None, "Every team member needs a name."
-        if country not in TIMEZONES:
-            codes = ", ".join(TIMEZONES)  # "DE, US"
-            return None, "Country code " + country + " is not supported. Use: " + codes + "."
-
-        team.append({"name": name,
-                     "country": country,
-                     "timezone": TIMEZONES[country]})
-
-    if len(team) == 0:
-        return None, "Please enter at least one team member."
+    team, error = _parse_team(input_dict["team"])
+    if error is not None:
+        return None, error
 
     # --- Everything is fine: return the cleaned input ---
     clean = {
-        "start": start,                                  # a date
-        "end": end,                                      # a date
-        "weekday": WEEKDAYS.index(weekday_text),         # a number, 0-6
-        "time": meeting_time.strftime("%H:%M"),          # for example "09:30"
-        "team": team,                                    # list of dictionaries
+        "start": start,
+        "end": end,
+        "weekday": weekday,
+        "time": meeting_time,
+        "team": team,
     }
     return clean, None
 

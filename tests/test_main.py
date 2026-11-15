@@ -1,4 +1,8 @@
-from main import validate_input
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
+
+from main import get_user_input, validate_input
 
 ok = {"start": "2026-11-02", "end": "2026-11-30", "weekday": "Thursday",
       "time": "15:00", "team": "A:DE, B:US"}
@@ -10,4 +14,22 @@ assert validate_input({**ok, "time": "25:00"})[1] is not None         # impossib
 assert validate_input({**ok, "team": "A:FR"})[1] is not None          # country code
 assert validate_input({**ok, "weekday": "Donnerstag"})[1] is not None
 assert validate_input({**ok, "team": ""})[1] is not None              # no members
+
+answers = ["not a date", "2026-11-02", "2026-10-30", "2026-11-30",
+           "Thursday", "15:00", "A:DE"]
+output = StringIO()
+with patch("builtins.input", side_effect=answers) as mocked_input:
+    with redirect_stdout(output):
+        collected = get_user_input()
+
+prompts = [call.args[0] for call in mocked_input.call_args_list]
+assert prompts[:4] == [
+    "Start date (YYYY-MM-DD): ",
+    "Start date (YYYY-MM-DD): ",
+    "End date (YYYY-MM-DD): ",
+    "End date (YYYY-MM-DD): ",
+]
+assert "The start date must look like 2026-11-02." in output.getvalue()
+assert "The start date must be before or on the end date." in output.getvalue()
+assert collected["start"] == "2026-11-02" and collected["end"] == "2026-11-30"
 print("All tests passed.")
