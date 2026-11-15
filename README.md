@@ -22,5 +22,5 @@ Design phase. See `docs/D3_Design_Document_Team4.docx`.
 - Only Europe/Berlin and America/Chicago
 
 ## Use of AI tools
-An AI assistant (Claude) was used to review language, help formulating and creating a graphic on D3.
-AI was used for explanations and code suggestions in api_client.py. All team members can explain the code.
+- An AI assistant (Claude) was used to review language, help formulating and creating a graphic on D3.
+- AI was used for explanations and code suggestions in api_client.py. All team members can explain the code.
