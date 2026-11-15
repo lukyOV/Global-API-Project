@@ -32,4 +32,7 @@ assert prompts[:4] == [
 assert "The start date must look like 2026-11-02." in output.getvalue()
 assert "The start date must be before or on the end date." in output.getvalue()
 assert collected["start"] == "2026-11-02" and collected["end"] == "2026-11-30"
+assert validate_input({**ok, "time": "09:00"})[1] is not None   # Chicago would be 02:00
+assert validate_input({**ok, "time": "17:00"})[1] is None       # still allowed
+
 print("All tests passed.")
