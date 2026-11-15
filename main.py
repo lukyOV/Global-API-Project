@@ -83,6 +83,13 @@ def _parse_meeting_time(value):
         meeting_time = datetime.strptime(value.strip(), "%H:%M")
     except ValueError:
         return None, "The time must look like 15:00."
+
+    # The overlap of both teams is 15:00-18:00 Berlin time (08:00-11:00 Chicago).
+    # A meeting of 60 minutes must start between 15:00 and 17:00.
+    start_minutes = meeting_time.hour * 60 + meeting_time.minute
+    if start_minutes < 15 * 60 or start_minutes > 17 * 60:
+        return None, "Please choose a Berlin time between 15:00 and 17:00."
+
     return meeting_time.strftime("%H:%M"), None
 
 
