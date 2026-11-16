@@ -1,242 +1,174 @@
-"""main.py: ask the user for the meeting setup and plan fair meetings."""
-import os
+"""main.py: ask for the meeting settings and plan fair meetings."""
 from datetime import datetime
 from zoneinfo import ZoneInfoNotFoundError
 
 from api_client import get_holidays
-from report import display_report, save_report
-from scheduler import (generate_meeting_dates, skip_holidays, convert_meeting_time,
-                       rotate_inconvenient_slot, calculate_workload)
+from report import format_report, save_report
+from scheduler import build_schedule, meeting_dates
 
 # The weekday number is the position in this list (monday = 0, thursday = 3).
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday",
             "saturday", "sunday"]
 
-# The supported country codes and their time zones.
-TIMEZONES = {"DE": "Europe/Berlin", "US": "America/Chicago"}
-
-# A longer period would need too many API requests.
-MAX_DAYS = 366
-
-
-def get_user_input():
-    """Ask for each answer and immediately repeat fields with invalid input."""
-    print("Fair Meeting Planner")
-    print("Use made-up names or roles (for example DE_Member_1), no real names.")
-
-    answers = {}
-    answers["start"] = _ask_until_valid(
-        "Start date (YYYY-MM-DD): ", _parse_start_date)
-    start, _ = _parse_start_date(answers["start"])
-    answers["end"] = _ask_until_valid(
-        "End date (YYYY-MM-DD): ", lambda value: _parse_end_date(value, start))
-    answers["weekday"] = _ask_until_valid(
-        "Weekday of the meeting (for example Thursday): ", _parse_weekday)
-    answers["time"] = _ask_until_valid(
-        "Meeting time in Berlin time (HH:MM): ", _parse_meeting_time)
-    answers["team"] = _ask_until_valid(
-        "Team members as name:country, separated by commas\n"
-        "(for example DE_Member_1:DE, US_Member_1:US): ", _parse_team)
-    return answers
+MAX_DAYS = 366        # a longer period would need too many API requests
+MIN_DURATION = 15     # shortest meeting in minutes (US1)
+MAX_DURATION = 240    # longest meeting in minutes (US1)
+DEFAULT_CORE = "09:00-17:00"
 
 
-def _ask_until_valid(prompt, validator):
-    """Keep asking for one answer until its validator accepts it."""
-    while True:
-        answer = input(prompt)
-        _, error = validator(answer)
-        if error is None:
-            return answer
-        print("Error: " + error)
-        print("Please try again.\n")
+# ---------------------------------------------------------------------------
+# Parse functions. Each one gets the text the user typed and returns
+# (value, error). If the text is fine, error is None. If not, value is None
+# and error says what is wrong.
+# ---------------------------------------------------------------------------
 
-
-def _parse_start_date(value):
+def parse_date(text: str):
+    """Turn "2026-11-02" into a date. Impossible dates like 2026-02-30 fail."""
     try:
-        return datetime.strptime(value.strip(), "%Y-%m-%d").date(), None
+        return datetime.strptime(text.strip(), "%Y-%m-%d").date(), None
     except ValueError:
-        return None, "The start date must look like 2026-11-02."
+        return None, "A date must exist and look like 2026-11-02."
 
 
-def _parse_end_date(value, start):
-    try:
-        end = datetime.strptime(value.strip(), "%Y-%m-%d").date()
-    except ValueError:
-        return None, "The end date must look like 2026-11-30."
-
-    if start > end:
-        return None, "The start date must be before or on the end date."
-    if (end - start).days > MAX_DAYS:
-        return None, "The period can be at most " + str(MAX_DAYS) + " days long."
-    return end, None
-
-
-def _parse_weekday(value):
-    weekday_text = value.strip().lower()
-    if weekday_text not in WEEKDAYS:
+def parse_weekday(text: str):
+    """Turn "Thursday" into 3."""
+    name = text.strip().lower()
+    if name not in WEEKDAYS:
         return None, "The weekday must be one of: " + ", ".join(WEEKDAYS) + "."
-    return WEEKDAYS.index(weekday_text), None
+    return WEEKDAYS.index(name), None
 
 
-def _parse_meeting_time(value):
+def parse_duration(text: str):
+    """Turn "90" into 90. Only whole minutes from 15 to 240 are allowed."""
     try:
-        meeting_time = datetime.strptime(value.strip(), "%H:%M")
+        minutes = int(text.strip())
     except ValueError:
-        return None, "The time must look like 15:00."
-
-    # The overlap of both teams is 15:00-18:00 Berlin time (08:00-11:00 Chicago).
-    # A meeting of 60 minutes must start between 15:00 and 17:00.
-    start_minutes = meeting_time.hour * 60 + meeting_time.minute
-    if start_minutes < 15 * 60 or start_minutes > 17 * 60:
-        return None, "Please choose a Berlin time between 15:00 and 17:00."
-
-    return meeting_time.strftime("%H:%M"), None
+        return None, "The length must be a whole number of minutes, for example 90."
+    if minutes < MIN_DURATION or minutes > MAX_DURATION:
+        return None, ("The length must be between " + str(MIN_DURATION)
+                      + " and " + str(MAX_DURATION) + " minutes.")
+    return minutes, None
 
 
-def _parse_team(value):
-    # The answer looks like "DE_Member_1:DE, US_Member_1:US".
-    team = []
-    for part in value.split(","):
-        part = part.strip()
-        if part == "":
-            continue  # ignore empty parts, for example after a last comma
-
-        if ":" not in part:
-            return None, '"' + part + '" must look like name:country.'
-
-        name, country = part.split(":", 1)
-        name = name.strip()
-        country = country.strip().upper()
-
-        if name == "":
-            return None, "Every team member needs a name."
-        if country not in TIMEZONES:
-            codes = ", ".join(TIMEZONES)
-            return None, "Country code " + country + " is not supported. Use: " + codes + "."
-
-        team.append({"name": name,
-                     "country": country,
-                     "timezone": TIMEZONES[country]})
-
-    if len(team) == 0:
-        return None, "Please enter at least one team member."
-    return team, None
+def parse_core(text: str):
+    """Turn "09:00-17:00" into (09:00, 17:00). Empty text means the default."""
+    text = text.strip()
+    if text == "":
+        text = DEFAULT_CORE  # the user only pressed Enter
+    if text.count("-") != 1:
+        return None, "Core hours must look like 09:00-17:00."
+    start_text, end_text = text.split("-")
+    try:
+        # strptime rejects impossible times like 25:00
+        start = datetime.strptime(start_text.strip(), "%H:%M").time()
+        end = datetime.strptime(end_text.strip(), "%H:%M").time()
+    except ValueError:
+        return None, "Core hours must look like 09:00-17:00 (00:00 to 23:59)."
+    if start >= end:
+        return None, "The start of the core hours must be before the end."
+    return (start, end), None
 
 
-def validate_input(input_dict):
-    """Check the answers of the user.
+# ---------------------------------------------------------------------------
+# Asking and checking
+# ---------------------------------------------------------------------------
 
-    Returns two values: (clean_input, error_message)
-    - Everything is fine: clean_input is a dictionary, error_message is None.
-    - Something is wrong: clean_input is None, error_message tells what.
-    """
-    start, error = _parse_start_date(input_dict["start"])
-    if error is not None:
-        return None, error
-
-    end, error = _parse_end_date(input_dict["end"], start)
-    if error is not None:
-        return None, error
-
-    weekday, error = _parse_weekday(input_dict["weekday"])
-    if error is not None:
-        return None, error
-
-    meeting_time, error = _parse_meeting_time(input_dict["time"])
-    if error is not None:
-        return None, error
-
-    team, error = _parse_team(input_dict["team"])
-    if error is not None:
-        return None, error
-
-    # --- Everything is fine: return the cleaned input ---
-    clean = {
-        "start": start,
-        "end": end,
-        "weekday": weekday,
-        "time": meeting_time,
-        "team": team,
-    }
-    return clean, None
-
-
-def main():
-    """Run the whole program, step by step."""
-
-    # Step 1 and 2: ask the user until the input is valid
+def ask_until_valid(prompt: str, parse):
+    """Ask the same question until parse() accepts the answer. Return the value."""
     while True:
-        answers = get_user_input()
-        clean, error = validate_input(answers)
+        value, error = parse(input(prompt))
         if error is None:
-            break  # the input is fine, leave the loop
+            return value
+        # Tell the user why the answer was rejected, then ask again.
         print("Error: " + error)
-        print("Please try again.\n")
 
-    # Step 3: get the public holidays of Germany and the US.
-    # If the period goes over New Year, we need two years.
-    years = list(range(clean["start"].year, clean["end"].year + 1))
+
+def check_settings(settings: dict):
+    """Check the rules between the inputs. Return an error message or None."""
+    if settings["start"] > settings["end"]:
+        return "The start date must be before or on the end date."
+    if (settings["end"] - settings["start"]).days > MAX_DAYS:
+        return "The period can be at most " + str(MAX_DAYS) + " days long."
+    # Each side's core hours must be at least as long as the meeting.
+    for side in ["DE", "US"]:
+        start, end = settings["core"][side]
+        core_minutes = (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)
+        if core_minutes < settings["duration"]:
+            return ("The core hours of " + side + " are shorter than the meeting ("
+                    + str(core_minutes) + " < " + str(settings["duration"]) + " min).")
+    return None
+
+
+def get_settings() -> dict:
+    """Ask for all settings. Ask everything again if they do not fit together."""
+    while True:
+        settings = {
+            "start": ask_until_valid("Start date (YYYY-MM-DD): ", parse_date),
+            "end": ask_until_valid("End date (YYYY-MM-DD): ", parse_date),
+            "weekday": ask_until_valid(
+                "Weekday of the meeting (for example Thursday): ", parse_weekday),
+            "duration": ask_until_valid(
+                "Meeting length in minutes (" + str(MIN_DURATION) + "-"
+                + str(MAX_DURATION) + "): ", parse_duration),
+            "core": {
+                "DE": ask_until_valid(
+                    "Core hours DE in Berlin time (Enter = 09:00-17:00): ", parse_core),
+                "US": ask_until_valid(
+                    "Core hours US in Chicago time (Enter = 09:00-17:00): ", parse_core),
+            },
+        }
+        error = check_settings(settings)
+        if error is None:
+            return settings
+        print("Error: " + error)
+        print("Please enter the settings again.\n")
+
+
+# ---------------------------------------------------------------------------
+# Main program (the five steps of Figure 1 in the design document)
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    """Run the whole program, step by step."""
+    print("Fair Meeting Planner (DE / US Central)")
+
+    # Step 1 and 2: input and checks
+    settings = get_settings()
+
+    # Step 3: holidays. If the period goes over New Year, we need two years.
+    years = list(range(settings["start"].year, settings["end"].year + 1))
     result = get_holidays(years)
     if result is None:
-        # No API and no saved file: we do not plan with wrong data.
+        # Fail-safe (US4): a wrong plan is worse than no plan.
         print("Holiday data is missing and no saved file exists. No plan was written.")
         return
-    holidays, source = result  # source is "api" or a text about the saved file
+    holidays, source = result
 
-    # Step 4: calculate the schedule
+    # Step 4: dates without holidays, then the fair schedule
+    dates, skipped = meeting_dates(settings["start"], settings["end"],
+                                   settings["weekday"], holidays)
     try:
-        # all dates with the chosen weekday
-        dates = generate_meeting_dates(clean["start"], clean["end"], clean["weekday"])
-        # remove the holidays (holidays contains DE and US together)
-        dates, skipped = skip_holidays(dates, holidays, holidays)
-        # calculate Berlin and Chicago time for every date
-        meetings = []
-        for day in dates:
-            meetings.append(convert_meeting_time(day, clean["time"]))
-        # share the inconvenient meetings between the two sides
-        meetings = rotate_inconvenient_slot(meetings)
+        schedule, totals, first_side = build_schedule(dates, settings)
     except ZoneInfoNotFoundError:
+        # Happens on Windows if the time zone database is missing.
         print("Time zone data is missing. Install it with: pip install tzdata")
         return
-    workload = calculate_workload(meetings, skipped)
 
-    # Step 5: write the report text. First a short header ...
-    weekday_name = WEEKDAYS[clean["weekday"]].capitalize()  # "Thursday"
-    header_lines = []
-    header_lines.append("Fair Meeting Plan")
-    header_lines.append("Period: " + str(clean["start"]) + " to " + str(clean["end"])
-                        + ", every " + weekday_name)
-    header_lines.append("Requested time: " + clean["time"] + " Berlin time")
-
-    member_texts = []
-    for member in clean["team"]:
-        member_texts.append(member["name"] + " (" + member["country"] + ")")
-    header_lines.append("Team: " + ", ".join(member_texts))
-
-    # ... a warning if the holidays did not come directly from the API ...
-    if source != "api":
-        header_lines.append("WARNING: holiday data comes from the " + source
-                            + ". It may be outdated.")
-
-    # ... then the table from report.py
-    table = display_report(meetings, workload)
-    content = "\n".join(header_lines) + "\n\n" + table
-
+    # Step 5: show the report first, so it stays on screen even if saving fails
+    text = format_report(schedule, totals, skipped, source, first_side)
     print()
-    print(content)
+    print(text)
+    print()
 
-    # Step 6: save the report in the folder "output".
-    # If the file name exists already, we add _2, _3, ... so nothing is overwritten.
-    base = "output/plan_" + str(clean["start"]) + "_" + str(clean["end"])
-    filename = base + ".txt"
-    number = 2
-    while os.path.exists(filename):
-        filename = base + "_" + str(number) + ".txt"
-        number = number + 1
-
-    if save_report(content, filename):
-        print("\nThe plan was saved in " + filename)
+    # The program builds the file name itself, inside the folder "output".
+    path = "output/plan_" + str(settings["start"]) + "_" + str(settings["end"]) + ".txt"
+    if save_report(text, path):
+        print("The plan was saved in " + path)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        # Ctrl+C or end of input: a short message instead of a stack trace
+        print("\nThe program was stopped.")
