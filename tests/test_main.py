@@ -7,7 +7,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from main import (ask_until_valid, check_settings, parse_core, parse_date,
-                  parse_duration, parse_weekday)
+                  parse_duration, parse_name, parse_weekday)
 from report import format_report, save_report
 
 # --- parse functions (US1, US2) ---
@@ -26,9 +26,15 @@ assert parse_core("08:30-16:30")[0] == (time(8, 30), time(16, 30))
 assert parse_core("25:00-17:00")[1] is not None       # impossible time
 assert parse_core("17:00-09:00")[1] is not None       # start not before end
 
+# --- parse_name ---
+assert parse_name("")[0] == "Team meeting"             # Enter keeps the default
+assert parse_name("  Weekly sync ")[0] == "Weekly sync"
+assert parse_name("x" * 41)[1] is not None             # too long
+assert parse_name("x" * 40)[1] is None                 # just long enough
+
 # --- check_settings ---
 core = {"DE": (time(9, 0), time(17, 0)), "US": (time(9, 0), time(17, 0))}
-ok = {"start": date(2026, 11, 2), "end": date(2026, 11, 30),
+ok = {"name": "Weekly sync", "start": date(2026, 11, 2), "end": date(2026, 11, 30),
       "weekday": 3, "duration": 90, "core": core}
 assert check_settings(ok) is None
 assert check_settings({**ok, "end": date(2026, 11, 1)}) is not None    # end before start
@@ -47,11 +53,14 @@ assert "between 15 and 240" in output.getvalue()
 # --- format_report (US3, US4, US7) ---
 text = format_report([], {"DE": 0, "US": 0},
                      [(date(2026, 11, 26), "Thanksgiving Day (US)")],
-                     "cache, saved on 2026-11-16", "DE")
+                     "cache, saved on 2026-11-16", "DE", ok)
 assert text.startswith("Holiday data from cache, saved on 2026-11-16")
+assert "Fair Meeting Plan: Weekly sync" in text
+assert "Period:      2026-11-02 to 2026-11-30, every Thursday" in text
+assert "Core hours:  DE 09:00-17:00 (Berlin), US 09:00-17:00 (Chicago)" in text
 assert "2026-11-26  Thanksgiving Day (US)" in text
 assert "drawn at random: DE" in text
-assert "Holiday data from" not in format_report([], {"DE": 0, "US": 0}, [], "api", "US")
+assert "Holiday data from" not in format_report([], {"DE": 0, "US": 0}, [], "api", "US", ok)
 
 # --- save_report asks before overwriting (US7) ---
 with tempfile.TemporaryDirectory() as folder:
