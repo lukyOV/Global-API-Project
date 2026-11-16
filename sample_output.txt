@@ -1,0 +1,21 @@
+Fair Meeting Plan: Hotdog Team
+==============================
+This plan only knows the two sides DE and US, not single people.
+
+Period:      2026-11-01 to 2026-11-30, every Thursday
+Length:      90 minutes
+Core hours:  DE 09:00-17:00 (Berlin), US 09:00-17:00 (Chicago)
+
+Date        Berlin  Chicago  Burden  Minutes
+--------------------------------------------
+2026-11-05  16:00   09:00    DE           30
+2026-11-12  15:30   08:30    US           30
+2026-11-19  16:00   09:00    DE           30
+
+Skipped because of holidays:
+  2026-11-26  Thanksgiving Day (US)
+
+Burden outside core hours
+DE: 60 min
+US: 30 min
+The side for the first burden was drawn at random: DE
