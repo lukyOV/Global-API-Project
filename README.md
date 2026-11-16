@@ -97,6 +97,8 @@ The plan was saved in output/plan_2026-11-02_2026-11-30.txt
 
 The side for the first burden is random, so another run can start with US.
 
+A complete example report from a real run is in `sample_output.txt`.
+
 ## Known limitations
 
 - Only national holidays, no regional ones (for example Corpus Christi)
@@ -107,9 +109,8 @@ The side for the first burden is random, so another run can start with US.
 - The period can be at most 366 days
 - If the dates or core hours do not fit together, all settings are asked again
 - Very unusual core hours can move a meeting over midnight for one side.
-  This is not checked.
 - Without internet, only countries and years that were loaded once before
-  (saved in `cache/`) are available
+  (saved in cache) are available
 
 ## Who wrote which module
 
