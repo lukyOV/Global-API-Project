@@ -61,6 +61,8 @@ python -m tests.test_main
 
 ```
 Fair Meeting Planner (DE / US Central)
+Please do not use names of real people in the meeting name.
+Meeting name (Enter = Team meeting): Weekly sync
 Start date (YYYY-MM-DD): 2026-11-02
 End date (YYYY-MM-DD): 2026-11-30
 Weekday of the meeting (for example Thursday): Thursday
@@ -68,27 +70,32 @@ Meeting length in minutes (15-240): 90
 Core hours DE in Berlin time (Enter = 09:00-17:00):
 Core hours US in Chicago time (Enter = 09:00-17:00):
 
-Fair Meeting Plan
+Fair Meeting Plan: Weekly sync
+==============================
 This plan only knows the two sides DE and US, not single people.
+
+Period:      2026-11-02 to 2026-11-30, every Thursday
+Length:      90 minutes
+Core hours:  DE 09:00-17:00 (Berlin), US 09:00-17:00 (Chicago)
 
 Date        Berlin  Chicago  Burden  Minutes
 --------------------------------------------
-2026-11-05  15:30   08:30    US           30
-2026-11-12  16:00   09:00    DE           30
-2026-11-19  15:30   08:30    US           30
+2026-11-05  16:00   09:00    DE           30
+2026-11-12  15:30   08:30    US           30
+2026-11-19  16:00   09:00    DE           30
 
 Skipped because of holidays:
   2026-11-26  Thanksgiving Day (US)
 
 Burden outside core hours
-DE: 30 min
-US: 60 min
-The side for the first burden was drawn at random: US
+DE: 60 min
+US: 30 min
+The side for the first burden was drawn at random: DE
 
 The plan was saved in output/plan_2026-11-02_2026-11-30.txt
 ```
 
-The side for the first burden is random, so another run can start with DE.
+The side for the first burden is random, so another run can start with US.
 
 ## Known limitations
 
@@ -96,6 +103,7 @@ The side for the first burden is random, so another run can start with DE.
 - Only Europe/Berlin and America/Chicago
 - Weekday names must be entered in English
 - The meeting length can be 15 to 240 minutes
+- The meeting name can have at most 40 characters
 - The period can be at most 366 days
 - If the dates or core hours do not fit together, all settings are asked again
 - Very unusual core hours can move a meeting over midnight for one side.

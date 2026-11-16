@@ -2,8 +2,18 @@
 import os
 
 
+# Weekday names for the header (monday = 0, ..., sunday = 6)
+WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+                 "Saturday", "Sunday"]
+
+
+def _core_text(core: tuple) -> str:
+    """Turn (09:00, 17:00) into the text "09:00-17:00"."""
+    return core[0].strftime("%H:%M") + "-" + core[1].strftime("%H:%M")
+
+
 def format_report(schedule: list, totals: dict, skipped: list,
-                  source: str, first_side: str) -> str:
+                  source: str, first_side: str, settings: dict) -> str:
     """Return the whole report as one text.
 
     schedule: list of meeting dictionaries from build_schedule.
@@ -11,6 +21,7 @@ def format_report(schedule: list, totals: dict, skipped: list,
     skipped: list of (date, holiday name) pairs.
     source: "api" or a text like "cache, saved on 2026-11-16".
     first_side: the side that was drawn for the first burden.
+    settings: the user's settings (name, start, end, weekday, duration, core).
     """
     # We collect the report line by line and join the lines at the end.
     lines = []
@@ -20,8 +31,20 @@ def format_report(schedule: list, totals: dict, skipped: list,
         lines.append("Holiday data from " + source + ". It may be outdated.")
         lines.append("")
 
-    lines.append("Fair Meeting Plan")
+    # Title with the meeting name, underlined with "=" in the same length
+    title = "Fair Meeting Plan: " + settings["name"]
+    lines.append(title)
+    lines.append("=" * len(title))
     lines.append("This plan only knows the two sides DE and US, not single people.")
+    lines.append("")
+
+    # The settings, so a reader of the file knows what the plan is based on
+    weekday = WEEKDAY_NAMES[settings["weekday"]]
+    lines.append("Period:      " + settings["start"].isoformat() + " to "
+                 + settings["end"].isoformat() + ", every " + weekday)
+    lines.append("Length:      " + str(settings["duration"]) + " minutes")
+    lines.append("Core hours:  DE " + _core_text(settings["core"]["DE"])
+                 + " (Berlin), US " + _core_text(settings["core"]["US"]) + " (Chicago)")
     lines.append("")
 
     if len(schedule) == 0:

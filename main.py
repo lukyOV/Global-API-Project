@@ -14,6 +14,8 @@ MAX_DAYS = 366        # a longer period would need too many API requests
 MIN_DURATION = 15     # shortest meeting in minutes (US1)
 MAX_DURATION = 240    # longest meeting in minutes (US1)
 DEFAULT_CORE = "09:00-17:00"
+DEFAULT_NAME = "Team meeting"
+MAX_NAME_LENGTH = 40
 
 
 # ---------------------------------------------------------------------------
@@ -21,6 +23,17 @@ DEFAULT_CORE = "09:00-17:00"
 # (value, error). If the text is fine, error is None. If not, value is None
 # and error says what is wrong.
 # ---------------------------------------------------------------------------
+
+def parse_name(text: str):
+    """Return the meeting name. Empty text means the default name."""
+    name = text.strip()
+    if name == "":
+        return DEFAULT_NAME, None  # the user only pressed Enter
+    if len(name) > MAX_NAME_LENGTH:
+        return None, ("The name can have at most " + str(MAX_NAME_LENGTH)
+                      + " characters.")
+    return name, None
+
 
 def parse_date(text: str):
     """Turn "2026-11-02" into a date. Impossible dates like 2026-02-30 fail."""
@@ -103,6 +116,8 @@ def get_settings() -> dict:
     """Ask for all settings. Ask everything again if they do not fit together."""
     while True:
         settings = {
+            "name": ask_until_valid(
+                "Meeting name (Enter = " + DEFAULT_NAME + "): ", parse_name),
             "start": ask_until_valid("Start date (YYYY-MM-DD): ", parse_date),
             "end": ask_until_valid("End date (YYYY-MM-DD): ", parse_date),
             "weekday": ask_until_valid(
@@ -131,6 +146,9 @@ def get_settings() -> dict:
 def main() -> None:
     """Run the whole program, step by step."""
     print("Fair Meeting Planner (DE / US Central)")
+    # The meeting name is free text, so we remind the user not to use
+    # real names of people (privacy, see D3).
+    print("Please do not use names of real people in the meeting name.")
 
     # Step 1 and 2: input and checks
     settings = get_settings()
@@ -155,7 +173,7 @@ def main() -> None:
         return
 
     # Step 5: show the report first, so it stays on screen even if saving fails
-    text = format_report(schedule, totals, skipped, source, first_side)
+    text = format_report(schedule, totals, skipped, source, first_side, settings)
     print()
     print(text)
     print()
