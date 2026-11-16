@@ -10,19 +10,16 @@ from scheduler import build_schedule, meeting_dates
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday",
             "saturday", "sunday"]
 
-MAX_DAYS = 366        # a longer period would need too many API requests
+MAX_DAYS = 366        
 MIN_DURATION = 15     # shortest meeting in minutes (US1)
 MAX_DURATION = 240    # longest meeting in minutes (US1)
 DEFAULT_CORE = "09:00-17:00"
 DEFAULT_NAME = "Team meeting"
 MAX_NAME_LENGTH = 40
 
-
-# ---------------------------------------------------------------------------
 # Parse functions. Each one gets the text the user typed and returns
 # (value, error). If the text is fine, error is None. If not, value is None
 # and error says what is wrong.
-# ---------------------------------------------------------------------------
 
 def parse_name(text: str):
     """Return the meeting name. Empty text means the default name."""
@@ -82,10 +79,6 @@ def parse_core(text: str):
     return (start, end), None
 
 
-# ---------------------------------------------------------------------------
-# Asking and checking
-# ---------------------------------------------------------------------------
-
 def ask_until_valid(prompt: str, parse):
     """Ask the same question until parse() accepts the answer. Return the value."""
     while True:
@@ -139,15 +132,11 @@ def get_settings() -> dict:
         print("Please enter the settings again.\n")
 
 
-# ---------------------------------------------------------------------------
-# Main program (the five steps of Figure 1 in the design document)
-# ---------------------------------------------------------------------------
-
 def main() -> None:
     """Run the whole program, step by step."""
     print("Fair Meeting Planner (DE / US Central)")
     # The meeting name is free text, so we remind the user not to use
-    # real names of people (privacy, see D3).
+    # real names of people 
     print("Please do not use names of real people in the meeting name.")
 
     # Step 1 and 2: input and checks
@@ -157,7 +146,7 @@ def main() -> None:
     years = list(range(settings["start"].year, settings["end"].year + 1))
     result = get_holidays(years)
     if result is None:
-        # Fail-safe (US4): a wrong plan is worse than no plan.
+        # Fail-safe 
         print("Holiday data is missing and no saved file exists. No plan was written.")
         return
     holidays, source = result
@@ -168,7 +157,7 @@ def main() -> None:
     try:
         schedule, totals, first_side = build_schedule(dates, settings)
     except ZoneInfoNotFoundError:
-        # Happens on Windows if the time zone database is missing.
+        # if the time zone database is missing.
         print("Time zone data is missing. Install it with: pip install tzdata")
         return
 
