@@ -56,17 +56,29 @@ Team: DE_Member_1 (DE), US_Member_1 (US)
 
 Date        Berlin   Chicago    DE extra  US extra
 --------------------------------------------------
-2026-11-05  15:00    08:00         0 min    60 min
-2026-11-12  16:00    09:00         0 min     0 min
-2026-11-19  15:00    08:00         0 min    60 min
+2026-11-16  15:00    08:00        60 min    60 min
+2026-11-23  16:00    09:00       120 min     0 min
+2026-11-30  15:00    08:00        60 min    60 min
+2026-12-07  16:00    09:00       120 min     0 min
+2026-12-14  15:00    08:00        60 min    60 min
+2026-12-21  16:00    09:00       120 min     0 min
+2026-12-28  15:00    08:00        60 min    60 min
+2027-01-04  16:00    09:00       120 min     0 min
+2027-01-11  15:00    08:00        60 min    60 min
+2027-01-25  16:00    09:00       120 min     0 min
+2027-02-01  15:00    08:00        60 min    60 min
+2027-02-08  16:00    09:00       120 min     0 min
+2027-02-22  15:00    08:00        60 min    60 min
+2027-03-01  16:00    09:00       120 min     0 min
+2027-03-08  15:00    08:00        60 min    60 min
+2027-03-15  14:00    08:00         0 min    60 min
 
 Workload (hours outside 09:00-17:00 local time)
-Germany: 0.0 h
-US: 2.0 h
-Meetings skipped because of holidays: 1
+Germany: 22.0 h
+US: 9.0 h
+Meetings skipped because of holidays: 2
 
-The plan was saved in output/plan_2026-11-02_2026-11-30.txt
-```
+The plan was saved in output/plan_2026-11-16_2027-03-16_2.txt
 
 The meeting on 26 November 2026 is skipped because it is Thanksgiving in the US.
 
@@ -75,7 +87,7 @@ The meeting on 26 November 2026 is skipped because it is Thanksgiving in the US.
 - Only national holidays, no regional ones
 - Only Europe/Berlin and America/Chicago
 - The meeting time is entered in Berlin time
-- Every meeting is 60 minutes long
+- Every meeting is 180 minutes long
 - Weekday names must be entered in English
 - The period can be at most 366 days
 - Without internet, only countries and years that were loaded once before

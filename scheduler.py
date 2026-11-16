@@ -6,7 +6,7 @@ TZ_DE = "Europe/Berlin"
 TZ_US = "America/Chicago"
 CORE_START = 9 * 60     # 09:00 in minutes after midnight
 CORE_END = 17 * 60      # 17:00
-MEETING_MINUTES = 60    # length of every meeting
+MEETING_MINUTES = 180    # length of every meeting
 
 
 def generate_meeting_dates(start, end, weekday):
