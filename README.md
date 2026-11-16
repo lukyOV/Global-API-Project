@@ -116,8 +116,5 @@ The side for the first burden is random, so another run can start with DE.
 
 - An AI assistant (Claude) was used to review language, help formulating and
   creating a graphic on D3.
-- AI was used for explanations and code suggestions in `api_client.py`,
-  `scheduler.py`, `main.py`, `report.py` and the tests. All team members can
-  explain the code.
-- Claude was used to restructure the code so it follows the D3 design
-  document (input of meeting length and core hours, fair rotation, report).
+- AI was used for explanations and code suggestions
+
