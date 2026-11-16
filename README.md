@@ -106,6 +106,4 @@ The meeting on 26 November 2026 is skipped because it is Thanksgiving in the US.
 
 - An AI assistant (Claude) was used to review language, help formulating and
   creating a graphic on D3.
-- AI was used for explanations and code suggestions in `api_client.py`,
-  `scheduler.py`, `main.py`, `report.py` and the tests. All team members can
-  explain the code.
+- AI was used for explanations and code suggestions
