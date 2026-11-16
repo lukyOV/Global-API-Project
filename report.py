@@ -1,84 +1,87 @@
-"""report.py: show the meeting plan as a table and save it in a text file."""
+"""report.py: build the meeting plan as text and save it in a file."""
 import os
 
-from scheduler import off_minutes
 
+def format_report(schedule: list, totals: dict, skipped: list,
+                  source: str, first_side: str) -> str:
+    """Return the whole report as one text.
 
-def display_report(schedule, workload):
-    """Return the meeting plan and the workload as one text (a table).
-
-    schedule: list of meetings (from the scheduler). Every meeting is a
-              dictionary with "date", "berlin" and "chicago".
-    workload: dictionary from calculate_workload with the keys
-              "DE_hours", "US_hours" and "skipped_meetings".
+    schedule: list of meeting dictionaries from build_schedule.
+    totals: {"DE": minutes, "US": minutes}.
+    skipped: list of (date, holiday name) pairs.
+    source: "api" or a text like "cache, saved on 2026-11-16".
+    first_side: the side that was drawn for the first burden.
     """
-    # We collect the text line by line in this list.
-    # At the end, all lines are joined to one text.
+    # We collect the report line by line and join the lines at the end.
     lines = []
 
+    # US4: if the holidays come from the cache, the report starts with a warning.
+    if source != "api":
+        lines.append("Holiday data from " + source + ". It may be outdated.")
+        lines.append("")
+
+    lines.append("Fair Meeting Plan")
+    lines.append("This plan only knows the two sides DE and US, not single people.")
+    lines.append("")
+
     if len(schedule) == 0:
-        # No meeting was planned (for example, all dates were holidays).
         lines.append("No meetings in this period.")
     else:
-        # Table header. ljust(12) fills the text with spaces up to 12 characters,
-        # rjust(10) does the same but puts the spaces in front of the text.
-        header = ("Date".ljust(12) + "Berlin".ljust(9) + "Chicago".ljust(9)
-                  + "DE extra".rjust(10) + "US extra".rjust(10))
-        lines.append(header)
-        lines.append("-" * 50)  # a line of 50 dashes
-
-        # One table row for every meeting
+        # ljust(12) fills a text with spaces up to 12 characters (left aligned),
+        # rjust(8) puts the spaces in front (right aligned).
+        lines.append("Date".ljust(12) + "Berlin".ljust(8) + "Chicago".ljust(9)
+                     + "Burden".ljust(8) + "Minutes".rjust(7))
+        lines.append("-" * 44)
         for meeting in schedule:
-            date_text = meeting["date"]
-            berlin_text = meeting["berlin"].strftime("%H:%M")    # for example "15:00"
-            chicago_text = meeting["chicago"].strftime("%H:%M")  # for example "08:00"
-
-            # Minutes outside 09:00-17:00 for each side
-            de_minutes = off_minutes(meeting["berlin"])
-            us_minutes = off_minutes(meeting["chicago"])
-            de_text = str(de_minutes) + " min"
-            us_text = str(us_minutes) + " min"
-
-            row = (date_text.ljust(12) + berlin_text.ljust(9) + chicago_text.ljust(9)
-                   + de_text.rjust(10) + us_text.rjust(10))
+            # None means nobody carries a burden in this meeting.
+            side = meeting["burden_side"]
+            if side is None:
+                side = "nobody"
+            row = (meeting["date"].isoformat().ljust(12)
+                   + meeting["berlin"].strftime("%H:%M").ljust(8)
+                   + meeting["chicago"].strftime("%H:%M").ljust(9)
+                   + side.ljust(8)
+                   + str(meeting["burden_min"]).rjust(7))
             lines.append(row)
 
-    # Summary of the workload below the table
+    # Holidays that removed a meeting, with their names (US3)
     lines.append("")
-    lines.append("Workload (hours outside 09:00-17:00 local time)")
-    lines.append("Germany: " + str(workload["DE_hours"]) + " h")
-    lines.append("US: " + str(workload["US_hours"]) + " h")
-    lines.append("Meetings skipped because of holidays: "
-                 + str(workload["skipped_meetings"]))
+    if len(skipped) == 0:
+        lines.append("Skipped because of holidays: none")
+    else:
+        lines.append("Skipped because of holidays:")
+        for day, name in skipped:
+            lines.append("  " + day.isoformat() + "  " + name)
 
-    # "\n" is a line break. join puts all lines together in one text.
+    # Summary of the burden of both sides (US6)
+    lines.append("")
+    lines.append("Burden outside core hours")
+    lines.append("DE: " + str(totals["DE"]) + " min")
+    lines.append("US: " + str(totals["US"]) + " min")
+    lines.append("The side for the first burden was drawn at random: " + first_side)
+
+    # "\n" is a line break. join puts all lines together into one text.
     return "\n".join(lines)
 
 
-def save_report(content, filename):
-    """Write the report text to a new file. Return True if it worked.
+def save_report(text: str, path: str) -> bool:
+    """Write the report to path. Ask before overwriting. Return True if saved."""
+    # If the file exists already, ask the user first (US7).
+    if os.path.exists(path):
+        answer = input("The file " + path + " exists. Overwrite it? (y/n): ")
+        if answer.strip().lower() != "y":
+            print("The file was not changed.")
+            return False
 
-    The function never overwrites an existing file.
-    """
     try:
         # Create the folder (for example "output") if it does not exist yet.
-        folder = os.path.dirname(filename)
+        folder = os.path.dirname(path)
         if folder != "":
             os.makedirs(folder, exist_ok=True)
-
-        # Mode "x" means: create a new file. If the file already exists,
-        # Python raises a FileExistsError, so nothing is overwritten.
-        with open(filename, "x", encoding="utf-8") as file:
-            file.write(content)
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(text)
         return True
-
-    except FileExistsError:
-        # This block must stand first, because FileExistsError is a special
-        # kind of OSError.
-        print("The file " + filename + " already exists. It was not overwritten.")
-        return False
-
     except OSError:
-        # Any other problem with files, for example no permission.
-        print("The report could not be saved. Check the folder and your rights.")
+        # For example no permission. The plan is still on the screen.
+        print("The report could not be saved. The plan is shown above.")
         return False
