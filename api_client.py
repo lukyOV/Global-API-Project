@@ -36,7 +36,7 @@ def parse_holidays(data) -> dict:
     have "global": false and are left out. Broken entries are skipped.
     """
     holidays = {}
-    # The answer must be a list. Anything else (None, a dict, ...) gives {}.
+    # The answer must be a list. Anything else gives {}.
     if not isinstance(data, list):
         return holidays
     for entry in data:
@@ -50,7 +50,7 @@ def parse_holidays(data) -> dict:
     return holidays
 
 
-# fetch_holidays is based on the starter code in Appendix A of the project
+# fetch_holidays
 # description, changed to request holidays from Nager.Date.
 def fetch_holidays(country: str, year: int):
     """Return (data, source) for one country and year, or (None, None).
@@ -73,7 +73,7 @@ def fetch_holidays(country: str, year: int):
         print("The holiday service sent data that is not valid JSON.")
 
     # Step 2: only an answer with at least one national holiday counts.
-    # An empty answer is treated as an error, not as "no holidays" (US4).
+    # An empty answer is treated as an error, not as "no holidays".
     if len(parse_holidays(data)) > 0:
         _save_cache(data, country, year)
         return data, "api"
