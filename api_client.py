@@ -1,6 +1,7 @@
 """api_client.py: get public holidays from the Nager.Date API (with cache)."""
 import json
 import os
+import socket
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -67,7 +68,9 @@ def fetch_holidays(country: str, year: int):
         print(f"The holiday service answered with an error: {error.code}")
     except urllib.error.URLError:
         print("No connection to the holiday service. Check your internet access.")
-    except TimeoutError:
+    except (TimeoutError, socket.timeout):
+        # Before Python 3.10, a read timeout raises socket.timeout, which is
+        # not a TimeoutError. From 3.10 on, both names mean the same error.
         print("The holiday service took too long to answer.")
     except json.JSONDecodeError:
         print("The holiday service sent data that is not valid JSON.")
