@@ -114,12 +114,17 @@ A complete example report from a real run is in `sample_output.txt`.
 
 ## Who wrote which module
 
-| Module        | Functions                                                        | Author         |
-|---------------|------------------------------------------------------------------|----------------|
-| api_client.py | fetch_holidays, parse_holidays, get_holidays                     | Juri Nowottne  |
+| Module        | Functions                                                         | Author         |
+|---------------|-------------------------------------------------------------------|----------------|
+| api_client.py | fetch_holidays, parse_holidays, get_holidays (helpers _cache_file, _save_cache, _load_cache) | Juri Nowottne |
 | scheduler.py  | meeting_dates, core_window_utc, burden_minutes, plan_meeting, build_schedule | Daniel Rube |
-| main.py       | ask_until_valid, check_settings, main (and the parse functions)  | Brock Marshall |
-| report.py     | format_report, save_report                                       | Brock Marshall |
+| main.py       | parse_name, parse_date, parse_weekday, parse_duration, parse_core, ask_until_valid, check_settings, get_settings, main | Brock Marshall |
+| report.py     | format_report, save_report (helper _core_text)                    | Brock Marshall |
+
+## Design document
+
+The design (D3, updated in week 6 to match the code) is in
+`D3_Design_Document_Team4.docx`.
 
 ## Use of AI tools
 
